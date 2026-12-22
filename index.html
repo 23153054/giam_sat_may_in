@@ -1,0 +1,1370 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Giám sát máy in 3D - ESP32-S3</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mqtt/4.3.7/mqtt.min.js"></script>
+    <style>
+        :root {
+            --bg-dark: #0f1117;
+            --card-bg: #181c25;
+            --card-hover: #212633;
+            --box-bg: #12151c;
+            --text-main: #f1f5f9;
+            --text-muted: #94a3b8;
+            --border-color: #2b3240;
+            --green: #10b981;
+            --green-glow: rgba(16, 185, 129, 0.45);
+            --red: #ef4444;
+            --red-glow: rgba(239, 68, 68, 0.5);
+            --yellow: #f59e0b;
+            --yellow-glow: rgba(245, 158, 11, 0.45);
+            --blue: #3b82f6;
+            --purple: #8b5cf6;
+            /* Biến dùng chung để đồng bộ tuyệt đối tốc độ & góc xoay */
+            --sync-speed: 2.8s;
+        }
+
+        /* Khai báo biến góc xoay chuẩn CSS Houdini để đồng bộ 100% vị trí ánh sáng */
+        @property --glow-angle {
+            syntax: '<angle>';
+            initial-value: 0deg;
+            inherits: true;
+        }
+
+        @keyframes syncGlowRotation {
+            0% {
+                --glow-angle: 0deg;
+            }
+            100% {
+                --glow-angle: 360deg;
+            }
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+        }
+
+        body {
+            background: radial-gradient(circle at top, #171d2b 0%, var(--bg-dark) 65%);
+            color: var(--text-main);
+            display: flex;
+            justify-content: center;
+            padding: 20px 15px;
+            min-height: 100vh;
+            animation: syncGlowRotation var(--sync-speed) linear infinite;
+        }
+
+        .app-container {
+            width: 100%;
+            max-width: 620px;
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+        }
+
+        /* Khung thẻ chuẩn */
+        .card-box {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 20px;
+            padding: 18px 22px;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.45);
+        }
+
+        /* 1. HEADER */
+        .header-box {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .header-title {
+            font-size: 18px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: #fff;
+        }
+
+        .header-controls {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .device-input {
+            background-color: var(--box-bg);
+            border: 1px solid var(--border-color);
+            color: #e2e8f0;
+            padding: 7px 12px;
+            border-radius: 10px;
+            font-size: 13px;
+            font-weight: 600;
+            width: 135px;
+            text-align: center;
+            outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        .device-input:focus {
+            border-color: var(--blue);
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+        }
+
+        /* Nút Kết nối Wi-Fi / Máy in */
+        .btn-connect {
+            position: relative;
+            overflow: hidden;
+            z-index: 1;
+            border: none;
+            padding: 9px 15px;
+            border-radius: 10px;
+            font-size: 13px;
+            font-weight: 700;
+            color: #fff;
+            background: #064e3b;
+            cursor: pointer;
+            box-shadow: 0 4px 14px rgba(16, 185, 129, 0.28);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .btn-connect::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            z-index: -2;
+            background: conic-gradient(
+                from var(--glow-angle),
+                transparent 0deg,
+                transparent 200deg,
+                #059669 260deg,
+                #34d399 325deg,
+                #ffffff 355deg,
+                transparent 360deg
+            );
+        }
+
+        .btn-connect::after {
+            content: "";
+            position: absolute;
+            inset: 2px;
+            background: linear-gradient(135deg, #10b981, #047857);
+            border-radius: 8px;
+            z-index: -1;
+            transition: background 0.25s ease;
+        }
+
+        .btn-connect:hover {
+            transform: translateY(-1.5px);
+            box-shadow: 0 6px 20px rgba(52, 211, 153, 0.48);
+        }
+
+        .btn-connect:active {
+            transform: scale(0.96);
+        }
+
+        .btn-connect.connected {
+            box-shadow: 0 4px 14px rgba(56, 189, 248, 0.22);
+        }
+
+        .btn-connect.connected::before {
+            background: conic-gradient(
+                from var(--glow-angle),
+                transparent 0deg,
+                transparent 200deg,
+                #3b82f6 260deg,
+                #38bdf8 325deg,
+                #e0f2fe 355deg,
+                transparent 360deg
+            );
+        }
+
+        .btn-connect.connected::after {
+            background: linear-gradient(135deg, #1e293b, #0f172a);
+        }
+
+        .status-badge {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 7px 12px;
+            border-radius: 20px;
+            font-size: 12.5px;
+            font-weight: 600;
+            background-color: rgba(239, 68, 68, 0.15);
+            color: var(--red);
+            border: 1px solid rgba(239, 68, 68, 0.35);
+            transition: all 0.3s ease;
+        }
+
+        .status-badge.waiting {
+            background-color: rgba(245, 158, 11, 0.15);
+            color: var(--yellow);
+            border-color: rgba(245, 158, 11, 0.35);
+        }
+
+        .status-badge.online {
+            background-color: rgba(16, 185, 129, 0.15);
+            color: var(--green);
+            border-color: rgba(16, 185, 129, 0.35);
+        }
+
+        .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: currentColor;
+        }
+
+        .status-badge.online .dot {
+            animation: pulseDot 1.5s infinite;
+        }
+
+        @keyframes pulseDot {
+            0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+            70% { box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        }
+
+        /* 2. KHU VỰC START / STOP & ĐÈN BÁO HIỆU ỨNG SÁNG YẾU / SÁNG MẠNH */
+        .control-box {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px 38px;
+            background: linear-gradient(145deg, #1b202b, #151922);
+        }
+
+        .btn-start {
+            width: 94px;
+            height: 94px;
+            border-radius: 50%;
+            border: none;
+            position: relative;
+            overflow: hidden;
+            z-index: 1;
+            color: #fff;
+            font-size: 18px;
+            font-weight: 800;
+            letter-spacing: 0.5px;
+            cursor: pointer;
+            box-shadow: 0 6px 22px rgba(16, 185, 129, 0.3);
+            transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .btn-start::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            z-index: -2;
+            background: conic-gradient(
+                from var(--glow-angle),
+                transparent 0deg,
+                transparent 200deg,
+                #10b981 260deg,
+                #6ee7b7 325deg,
+                #ffffff 355deg,
+                transparent 360deg
+            );
+        }
+
+        .btn-start::after {
+            content: "";
+            position: absolute;
+            inset: 3px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 30% 30%, #334155, #1e293b);
+            z-index: -1;
+            box-shadow: inset 0 2px 5px rgba(255,255,255,0.18);
+            transition: background 0.25s ease;
+        }
+
+        .btn-start:hover {
+            transform: scale(1.07);
+            box-shadow: 0 0 28px rgba(52, 211, 153, 0.55);
+        }
+
+        .btn-start:active {
+            transform: scale(0.94);
+        }
+
+        .btn-start.running {
+            box-shadow: 0 0 28px var(--red-glow);
+        }
+
+        .btn-start.running::before {
+            background: conic-gradient(
+                from var(--glow-angle),
+                transparent 0deg,
+                transparent 200deg,
+                #dc2626 260deg,
+                #f87171 325deg,
+                #ffffff 355deg,
+                transparent 360deg
+            );
+        }
+
+        .btn-start.running::after {
+            background: radial-gradient(circle at 30% 30%, #ef4444, #991b1b);
+        }
+
+        .indicator-group {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .led-circle {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            border: 3px solid rgba(255, 255, 255, 0.2);
+            transition: background 0.35s ease;
+        }
+
+        /* Hiệu ứng nhịp thở (sáng yếu -> sáng mạnh) cho Đèn Vàng (Dừng) */
+        @keyframes breatheYellow {
+            0%, 100% {
+                opacity: 0.45;
+                transform: scale(0.95);
+                box-shadow: 0 0 8px rgba(245, 158, 11, 0.25), inset 0 2px 4px rgba(255,255,255,0.2);
+            }
+            50% {
+                opacity: 1;
+                transform: scale(1.04);
+                box-shadow: 0 0 28px rgba(251, 191, 36, 0.85), 0 0 48px rgba(245, 158, 11, 0.45), inset 0 2px 8px rgba(255,255,255,0.7);
+            }
+        }
+
+        /* Hiệu ứng nhịp thở (sáng yếu -> sáng mạnh) cho Đèn Xanh (Hoạt động) */
+        @keyframes breatheGreen {
+            0%, 100% {
+                opacity: 0.5;
+                transform: scale(0.95);
+                box-shadow: 0 0 10px rgba(16, 185, 129, 0.3), inset 0 2px 4px rgba(255,255,255,0.25);
+            }
+            50% {
+                opacity: 1;
+                transform: scale(1.05);
+                box-shadow: 0 0 30px rgba(52, 211, 153, 0.9), 0 0 52px rgba(16, 185, 129, 0.5), inset 0 2px 8px rgba(255,255,255,0.75);
+            }
+        }
+
+        /* Hiệu ứng nhịp thở nhanh (sáng yếu -> sáng mạnh) cho Đèn Đỏ (Lỗi / Khẩn cấp) */
+        @keyframes breatheRed {
+            0%, 100% {
+                opacity: 0.4;
+                transform: scale(0.94);
+                box-shadow: 0 0 10px rgba(239, 68, 68, 0.35), inset 0 2px 4px rgba(255,255,255,0.2);
+            }
+            50% {
+                opacity: 1;
+                transform: scale(1.06);
+                box-shadow: 0 0 32px rgba(248, 113, 113, 0.95), 0 0 56px rgba(220, 38, 38, 0.6), inset 0 2px 8px rgba(255,255,255,0.8);
+            }
+        }
+
+        .led-yellow {
+            background: radial-gradient(circle at 35% 35%, #fef08a, #d97706);
+            animation: breatheYellow 2.4s ease-in-out infinite;
+        }
+
+        .led-green {
+            background: radial-gradient(circle at 35% 35%, #a7f3d0, #059669);
+            animation: breatheGreen 1.8s ease-in-out infinite;
+        }
+
+        .led-red {
+            background: radial-gradient(circle at 35% 35%, #fecaca, #dc2626);
+            animation: breatheRed 0.9s ease-in-out infinite;
+        }
+
+        .indicator-label {
+            font-weight: 600;
+            font-size: 13.5px;
+            color: var(--text-muted);
+        }
+
+        /* 3. KHU VỰC MENU 3 Ô */
+        .view-wrapper {
+            position: relative;
+        }
+
+        .menu-grid {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 18px;
+            animation: fadeSlideIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        .menu-row {
+            display: flex;
+            gap: 18px;
+            width: 100%;
+            justify-content: center;
+        }
+
+        .menu-card {
+            width: 210px;
+            height: 128px;
+            border-radius: 22px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+            z-index: 1;
+            background: #1b202c;
+            box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+            transition: transform 0.28s cubic-bezier(0.25, 0.8, 0.25, 1), box-shadow 0.28s ease;
+        }
+
+        .menu-card::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            z-index: -2;
+        }
+
+        .menu-card::after {
+            content: "";
+            position: absolute;
+            inset: 2.5px;
+            background: linear-gradient(145deg, #1d222e, #151922);
+            border-radius: 19.5px;
+            z-index: -1;
+            transition: background 0.25s ease;
+        }
+
+        /* 1. Giám sát vị trí: Xanh dương - Cyan */
+        .card-pos {
+            box-shadow: 0 6px 20px rgba(59, 130, 246, 0.18);
+        }
+        .card-pos::before {
+            background: conic-gradient(
+                from var(--glow-angle),
+                transparent 0deg,
+                transparent 200deg,
+                #2563eb 260deg,
+                #38bdf8 325deg,
+                #ffffff 355deg,
+                transparent 360deg
+            );
+        }
+        .card-pos:hover {
+            box-shadow: 0 10px 30px rgba(56, 189, 248, 0.42);
+        }
+
+        /* 2. Tốc độ: Xanh ngọc - Xanh lá neon */
+        .card-speed {
+            box-shadow: 0 6px 20px rgba(16, 185, 129, 0.18);
+        }
+        .card-speed::before {
+            background: conic-gradient(
+                from var(--glow-angle),
+                transparent 0deg,
+                transparent 200deg,
+                #059669 260deg,
+                #34d399 325deg,
+                #d9f99d 355deg,
+                transparent 360deg
+            );
+        }
+        .card-speed:hover {
+            box-shadow: 0 10px 30px rgba(52, 211, 153, 0.42);
+        }
+
+        /* 3. Logo: Tím - Hồng neon */
+        .card-logo {
+            box-shadow: 0 6px 20px rgba(139, 92, 246, 0.18);
+        }
+        .card-logo::before {
+            background: conic-gradient(
+                from var(--glow-angle),
+                transparent 0deg,
+                transparent 200deg,
+                #7c3aed 260deg,
+                #e879f9 325deg,
+                #fbcfe8 355deg,
+                transparent 360deg
+            );
+        }
+        .card-logo:hover {
+            box-shadow: 0 10px 30px rgba(217, 70, 239, 0.42);
+        }
+
+        .menu-card:hover {
+            transform: translateY(-5px) scale(1.03);
+        }
+
+        .menu-card:hover::after {
+            background: linear-gradient(145deg, #232938, #191e29);
+        }
+
+        .menu-card:active {
+            transform: scale(0.96);
+        }
+
+        .card-icon {
+            width: 46px;
+            height: 46px;
+            border-radius: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+            transition: transform 0.25s ease;
+        }
+
+        .menu-card:hover .card-icon {
+            transform: scale(1.14) rotate(-5deg);
+        }
+
+        .card-pos .card-icon { background: rgba(56, 189, 248, 0.15); color: #38bdf8; }
+        .card-speed .card-icon { background: rgba(52, 211, 153, 0.15); color: #34d399; }
+        .card-logo .card-icon { background: rgba(232, 121, 249, 0.15); color: #e879f9; }
+
+        .card-title {
+            font-size: 16px;
+            font-weight: 700;
+            color: #f8fafc;
+            letter-spacing: 0.3px;
+        }
+
+        /* Hiệu ứng chuyển cảnh Sub-view */
+        .sub-view {
+            display: none;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .sub-view.active {
+            display: flex;
+            animation: fadeSlideIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        @keyframes fadeSlideIn {
+            from {
+                opacity: 0;
+                transform: translateY(14px) scale(0.98);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        .sub-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .btn-back {
+            background: var(--box-bg);
+            color: #e2e8f0;
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 7px 14px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s;
+        }
+
+        .btn-back:hover {
+            background: #283040;
+            border-color: #64748b;
+            transform: translateX(-2px);
+        }
+
+        .sub-title {
+            font-size: 15.5px;
+            font-weight: 700;
+            color: #fff;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        /* Tọa độ XYZ & Bàn in */
+        .axis-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+        }
+
+        .axis-box {
+            background-color: var(--box-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 12px;
+            text-align: center;
+        }
+
+        .axis-label {
+            font-size: 11.5px;
+            color: var(--text-muted);
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+
+        .axis-val {
+            font-size: 20px;
+            font-weight: 700;
+            color: #38bdf8;
+            font-family: 'Consolas', monospace;
+        }
+
+        .bed-sim {
+            background-color: #0b0d12;
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            height: 175px;
+            position: relative;
+            overflow: hidden;
+            background-image: 
+                linear-gradient(to right, rgba(255,255,255,0.04) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255,255,255,0.04) 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+
+        .bed-caption {
+            font-size: 11px;
+            color: var(--text-muted);
+            position: absolute;
+            bottom: 8px;
+            right: 12px;
+        }
+
+        .nozzle-dot {
+            width: 14px;
+            height: 14px;
+            background-color: var(--green);
+            border: 2px solid #fff;
+            border-radius: 50%;
+            position: absolute;
+            bottom: 10px;
+            left: 10px;
+            box-shadow: 0 0 12px var(--green);
+            transition: all 0.2s ease;
+        }
+
+        /* Form & Tốc độ */
+        .data-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 14px;
+            background: var(--box-bg);
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            font-size: 14.5px;
+        }
+
+        .slider-group {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 14px;
+            background: var(--box-bg);
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+        }
+
+        input[type="range"] {
+            flex: 1;
+            accent-color: var(--green);
+            cursor: pointer;
+        }
+
+        input[type="number"] {
+            padding: 7px 10px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            background: var(--card-bg);
+            color: #fff;
+            font-size: 15px;
+            font-weight: 700;
+            width: 85px;
+            text-align: center;
+            outline: none;
+        }
+
+        input[type="number"]:focus {
+            border-color: var(--blue);
+        }
+
+        .btn-action {
+            background: linear-gradient(135deg, #3b82f6, #2563eb);
+            color: white;
+            border: none;
+            padding: 12px;
+            border-radius: 12px;
+            font-size: 14.5px;
+            font-weight: 700;
+            cursor: pointer;
+            width: 100%;
+            transition: filter 0.2s, transform 0.15s;
+        }
+
+        .btn-action:hover {
+            filter: brightness(1.1);
+            transform: translateY(-1px);
+        }
+
+        .btn-led-chamber {
+            background: var(--box-bg);
+            color: #e2e8f0;
+            border: 1px solid var(--border-color);
+            padding: 12px;
+            border-radius: 12px;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            width: 100%;
+            transition: all 0.25s;
+        }
+
+        .btn-led-chamber.active {
+            background: rgba(250, 204, 21, 0.18);
+            border-color: #facc15;
+            color: #fde047;
+            box-shadow: 0 0 15px rgba(250, 204, 21, 0.2);
+        }
+
+        /* 4. PHẦN LỆNH NHANH Ở DƯỚI CÙNG */
+        .quick-card-header {
+            font-size: 13.5px;
+            font-weight: 700;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            margin-bottom: 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .octagon-icon {
+            display: inline-block;
+            width: 14px;
+            height: 14px;
+            background-color: var(--red);
+            clip-path: polygon(30% 0%, 70% 0%, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0% 70%, 0% 30%);
+        }
+
+        .quick-actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 14px;
+        }
+
+        @media (max-width: 500px) {
+            .quick-actions {
+                grid-template-columns: 1fr;
+            }
+            .menu-card {
+                width: 165px;
+                height: 118px;
+            }
+        }
+
+        .btn-home {
+            position: relative;
+            overflow: hidden;
+            z-index: 1;
+            border: none;
+            padding: 15px 16px;
+            border-radius: 12px;
+            font-size: 14.5px;
+            font-weight: 700;
+            color: #f1f5f9;
+            background: #1e2530;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            box-shadow: 0 4px 15px rgba(56, 189, 248, 0.16);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .btn-home::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            z-index: -2;
+            background: conic-gradient(
+                from var(--glow-angle),
+                transparent 0deg,
+                transparent 200deg,
+                #0284c7 260deg,
+                #38bdf8 325deg,
+                #ffffff 355deg,
+                transparent 360deg
+            );
+        }
+
+        .btn-home::after {
+            content: "";
+            position: absolute;
+            inset: 2px;
+            background: linear-gradient(135deg, #333b48, #232934);
+            border-radius: 10px;
+            z-index: -1;
+            transition: background 0.25s ease;
+        }
+
+        .btn-home:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 22px rgba(56, 189, 248, 0.38);
+        }
+
+        .btn-home:hover::after {
+            background: linear-gradient(135deg, #3f4959, #2b3240);
+        }
+
+        .btn-home:active {
+            transform: scale(0.97);
+        }
+
+        .btn-stop-emergency {
+            position: relative;
+            overflow: hidden;
+            z-index: 1;
+            border: none;
+            padding: 15px 16px;
+            border-radius: 12px;
+            font-size: 14.5px;
+            font-weight: 700;
+            color: #fff;
+            background: #991b1b;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            box-shadow: 0 4px 16px rgba(239, 68, 68, 0.35);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .btn-stop-emergency::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            z-index: -2;
+            background: conic-gradient(
+                from var(--glow-angle),
+                transparent 0deg,
+                transparent 200deg,
+                #dc2626 260deg,
+                #fb923c 325deg,
+                #fef08a 355deg,
+                transparent 360deg
+            );
+        }
+
+        .btn-stop-emergency::after {
+            content: "";
+            position: absolute;
+            inset: 2px;
+            background: linear-gradient(135deg, #ef4444, #b91c1c);
+            border-radius: 10px;
+            z-index: -1;
+            transition: background 0.25s ease;
+        }
+
+        .btn-stop-emergency:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(239, 68, 68, 0.6);
+        }
+
+        .btn-stop-emergency:hover::after {
+            background: linear-gradient(135deg, #f87171, #dc2626);
+        }
+
+        .btn-stop-emergency:active {
+            transform: scale(0.97);
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <!-- PHẦN 1: HEADER -->
+    <div class="card-box header-box">
+        <div class="header-title">
+            <span>🖨️</span>
+            <span>Giám sát máy in</span>
+        </div>
+        <div class="header-controls">
+            <input type="text" id="deviceId" class="device-input" value="esp32s3_den_20" title="ID thiết bị ESP32-S3">
+            <button id="connectBtn" class="btn-connect" onclick="toggleConnection()">Kết nối Wi-Fi / Máy in</button>
+            <div id="statusBadge" class="status-badge">
+                <span class="dot"></span>
+                <span id="statusText">Offline</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- PHẦN 2: START (1) / STOP (0) & ĐÈN BÁO 3 MÀU -->
+    <div class="card-box control-box">
+        <button id="btnStart" class="btn-start" onclick="toggleStartStop()">
+            <span>▶ Start</span>
+        </button>
+        
+        <div class="indicator-group">
+            <div id="statusLed" class="led-circle led-yellow"></div>
+            <span id="ledLabel" class="indicator-label">Đèn báo (Dừng)</span>
+        </div>
+    </div>
+
+    <!-- PHẦN 3: KHU VỰC MENU 3 Ô & MÀN HÌNH CON -->
+    <div class="view-wrapper">
+        <!-- Màn hình chính: 3 ô chức năng -->
+        <div id="mainMenu" class="menu-grid">
+            <div class="menu-row">
+                <div class="menu-card card-pos" onclick="openSubView('viewPosition')">
+                    <div class="card-icon">📍</div>
+                    <div class="card-title">Giám sát vị trí</div>
+                </div>
+                <div class="menu-card card-speed" onclick="openSubView('viewSpeed')">
+                    <div class="card-icon">⚡</div>
+                    <div class="card-title">Tốc độ</div>
+                </div>
+            </div>
+            <div class="menu-row">
+                <div class="menu-card card-logo" onclick="openSubView('viewLogo')">
+                    <div class="card-icon">📐</div>
+                    <div class="card-title">Logo</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Màn hình con 1: Giám sát vị trí -->
+        <div id="viewPosition" class="card-box sub-view">
+            <div class="sub-header">
+                <button class="btn-back" onclick="goBack()"><span>◀</span> Trở lại</button>
+                <div class="sub-title"><span>📍</span> Vị trí đầu in (mm)</div>
+            </div>
+
+            <div class="axis-grid">
+                <div class="axis-box">
+                    <div class="axis-label">TRỤC X</div>
+                    <div class="axis-val" id="valX">0.00</div>
+                </div>
+                <div class="axis-box">
+                    <div class="axis-label">TRỤC Y</div>
+                    <div class="axis-val" id="valY">0.00</div>
+                </div>
+                <div class="axis-box">
+                    <div class="axis-label">TRỤC Z (Cao)</div>
+                    <div class="axis-val" id="valZ">0.00</div>
+                </div>
+            </div>
+
+            <div class="bed-sim">
+                <div class="nozzle-dot" id="nozzleDot"></div>
+                <span class="bed-caption">Mô phỏng đầu phun trên bàn in (220x220mm)</span>
+            </div>
+        </div>
+
+        <!-- Màn hình con 2: Tốc độ & Đèn buồng in -->
+        <div id="viewSpeed" class="card-box sub-view">
+            <div class="sub-header">
+                <button class="btn-back" onclick="goBack()"><span>◀</span> Trở lại</button>
+                <div class="sub-title"><span>⚡</span> Điều chỉnh tốc độ & Đèn</div>
+            </div>
+
+            <div class="data-row">
+                <span>Tốc độ thực tế hiện tại:</span>
+                <strong id="realSpeed" style="color: var(--green); font-size: 16px;">0 mm/s</strong>
+            </div>
+
+            <div class="data-row">
+                <span>Tốc độ hệ số in (Feedrate):</span>
+                <strong id="feedrateLabel" style="color: #60a5fa;">100%</strong>
+            </div>
+
+            <div class="slider-group">
+                <input type="range" id="speedSlider" min="10" max="250" value="100" oninput="syncSpeed(this.value)">
+                <input type="number" id="speedInput" min="10" max="250" value="100" oninput="syncSpeed(this.value)">
+            </div>
+
+            <button class="btn-action" onclick="updateSpeed()">🚀 Cập nhật tốc độ (V2)</button>
+
+            <button id="chamberLedBtn" class="btn-led-chamber" onclick="toggleChamberLed()">
+                💡 Đèn chiếu sáng buồng in (GPIO 20 - V1): ĐANG TẮT
+            </button>
+        </div>
+
+        <!-- Màn hình con 3: Kích thước Logo -->
+        <div id="viewLogo" class="card-box sub-view">
+            <div class="sub-header">
+                <button class="btn-back" onclick="goBack()"><span>◀</span> Trở lại</button>
+                <div class="sub-title"><span>📐</span> Cài đặt kích thước Logo</div>
+            </div>
+
+            <div class="data-row">
+                <span>Chiều rộng Logo (mm):</span>
+                <input type="number" id="logoWidth" placeholder="50" min="1" max="220">
+            </div>
+
+            <div class="data-row">
+                <span>Chiều cao Logo (mm):</span>
+                <input type="number" id="logoHeight" placeholder="50" min="1" max="220">
+            </div>
+
+            <button class="btn-action" onclick="sendLogoSize()">📤 Xác nhận & Gửi kích thước</button>
+        </div>
+    </div>
+
+    <!-- PHẦN 4: LỆNH NHANH Ở DƯỚI CÙNG -->
+    <div class="card-box">
+        <div class="quick-card-header">
+            <span class="octagon-icon"></span>
+            <span>LỆNH NHANH</span>
+        </div>
+        <div class="quick-actions">
+            <button class="btn-home" onclick="sendQuickCommand('HOME')">
+                <span>🏠</span>
+                <span>Về gốc tọa độ (Home)</span>
+            </button>
+            <button class="btn-stop-emergency" onclick="triggerEmergencyStop()">
+                <span>⚠️</span>
+                <span>Tạm dừng khẩn cấp</span>
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let client = null;
+    let isServerConnected = false;
+    let isDeviceOnline = false;
+    let isPrinting = false;      // 0 = Stop, 1 = Start
+    let isChamberLedOn = false;  // V1 (GPIO 20)
+    let watchdogTimer = null;
+
+    // 1. KẾT NỐI MQTT BROKER (EMQX) & ESP32-S3
+    function toggleConnection() {
+        const btn = document.getElementById('connectBtn');
+        const deviceId = document.getElementById('deviceId').value.trim();
+
+        if (!deviceId) {
+            alert("Vui lòng nhập ID thiết bị!");
+            return;
+        }
+
+        if (typeof mqtt === 'undefined') {
+            alert("Chưa tải được thư viện MQTT. Vui lòng kiểm tra mạng và tải lại trang!");
+            return;
+        }
+
+        if (!isServerConnected) {
+            btn.textContent = "Đang tìm mạch...";
+            setDeviceStatus('waiting');
+
+            const brokerUrl = "wss://broker.emqx.io:8084/mqtt";
+            const clientId = "web_3dprinter_" + Math.random().toString(16).substr(2, 8);
+
+            client = mqtt.connect(brokerUrl, {
+                clientId: clientId,
+                keepalive: 15,
+                reconnectPeriod: 1000
+            });
+
+            client.on('connect', function () {
+                isServerConnected = true;
+                btn.textContent = "Ngắt kết nối";
+                btn.classList.add("connected");
+
+                setDeviceStatus('waiting');
+                client.subscribe("iot/" + deviceId + "/#", { qos: 0 });
+                client.publish("iot/" + deviceId + "/ping", "1", { qos: 0 });
+            });
+
+            client.on('message', function (topic, message) {
+                const val = message.toString();
+
+                if (topic.endsWith("/heartbeat") || topic.endsWith("/online")) {
+                    if (val === "1") {
+                        markDeviceAlive();
+                    } else {
+                        setDeviceStatus('offline');
+                    }
+                    return;
+                }
+
+                if (topic.endsWith("/x") || topic.endsWith("/y") || topic.endsWith("/z") || topic.endsWith("/speed")) {
+                    markDeviceAlive();
+                }
+
+                if (topic.endsWith("/start")) {
+                    updateStartStopUI(val === "1");
+                }
+                else if (topic.endsWith("/error") || topic.endsWith("/emergency")) {
+                    if (val === "1") {
+                        isPrinting = false;
+                        updateStartStopUI(false, true);
+                    }
+                }
+                else if (topic.endsWith("/V1")) {
+                    updateChamberLedUI(val === "1");
+                }
+                else if (topic.endsWith("/x")) {
+                    document.getElementById('valX').textContent = parseFloat(val).toFixed(2);
+                    updateNozzle();
+                }
+                else if (topic.endsWith("/y")) {
+                    document.getElementById('valY').textContent = parseFloat(val).toFixed(2);
+                    updateNozzle();
+                }
+                else if (topic.endsWith("/z")) {
+                    document.getElementById('valZ').textContent = parseFloat(val).toFixed(2);
+                }
+                else if (topic.endsWith("/speed")) {
+                    document.getElementById('realSpeed').textContent = val + " mm/s";
+                }
+            });
+
+            client.on('error', function () {
+                alert("Lỗi kết nối máy chủ MQTT!");
+                resetConnectionUI();
+            });
+        } else {
+            if (client) client.end();
+            resetConnectionUI();
+        }
+    }
+
+    function markDeviceAlive() {
+        setDeviceStatus('online');
+        clearTimeout(watchdogTimer);
+        watchdogTimer = setTimeout(() => {
+            if (isServerConnected) {
+                setDeviceStatus('waiting');
+            }
+        }, 6000);
+    }
+
+    function setDeviceStatus(state) {
+        const badge = document.getElementById('statusBadge');
+        const statusText = document.getElementById('statusText');
+        badge.classList.remove('online', 'waiting');
+
+        if (state === 'online') {
+            isDeviceOnline = true;
+            badge.classList.add('online');
+            statusText.textContent = "Online";
+        } else if (state === 'waiting') {
+            isDeviceOnline = false;
+            badge.classList.add('waiting');
+            statusText.textContent = "Chờ esp32...";
+        } else {
+            isDeviceOnline = false;
+            statusText.textContent = "Offline";
+        }
+    }
+
+    function resetConnectionUI() {
+        isServerConnected = false;
+        isDeviceOnline = false;
+        clearTimeout(watchdogTimer);
+        const btn = document.getElementById('connectBtn');
+        btn.textContent = "Kết nối Wi-Fi / Máy in";
+        btn.classList.remove("connected");
+        setDeviceStatus('offline');
+    }
+
+    // 2. NÚT START (1) / STOP (0) & ĐÈN BÁO 3 MÀU
+    function toggleStartStop() {
+        if (!isServerConnected || !client) {
+            alert("Vui lòng nhấn 'Kết nối Wi-Fi / Máy in' trước!");
+            return;
+        }
+        const deviceId = document.getElementById('deviceId').value.trim();
+        const nextState = !isPrinting;
+        const val = nextState ? "1" : "0";
+
+        client.publish("iot/" + deviceId + "/start", val, { qos: 0, retain: true });
+        updateStartStopUI(nextState, false);
+    }
+
+    function updateStartStopUI(running, isError = false) {
+        isPrinting = running;
+        const btnStart = document.getElementById('btnStart');
+
+        if (isError) {
+            btnStart.innerHTML = "<span>▶ Start</span>";
+            btnStart.classList.remove("running");
+            setIndicatorLed("error");
+            return;
+        }
+
+        if (isPrinting) {
+            btnStart.innerHTML = "<span>⏹ Stop</span>";
+            btnStart.classList.add("running");
+            setIndicatorLed("running");
+        } else {
+            btnStart.innerHTML = "<span>▶ Start</span>";
+            btnStart.classList.remove("running");
+            setIndicatorLed("stopped");
+        }
+    }
+
+    function setIndicatorLed(state) {
+        const led = document.getElementById('statusLed');
+        const label = document.getElementById('ledLabel');
+        led.className = "led-circle";
+
+        if (state === "stopped") {
+            led.classList.add("led-yellow");
+            label.textContent = "Đèn báo (Dừng)";
+        } else if (state === "running") {
+            led.classList.add("led-green");
+            label.textContent = "Đèn báo (Hoạt động)";
+        } else if (state === "error") {
+            led.classList.add("led-red");
+            label.textContent = "Đèn báo (Lỗi/Khẩn cấp)";
+        }
+    }
+
+    // 3. CHUYỂN MÀN HÌNH MƯỢT MÀ
+    function openSubView(viewId) {
+        const mainMenu = document.getElementById("mainMenu");
+        mainMenu.style.display = "none";
+
+        document.querySelectorAll(".sub-view").forEach(el => {
+            el.classList.remove("active");
+        });
+
+        const target = document.getElementById(viewId);
+        target.style.animation = 'none';
+        target.offsetHeight; 
+        target.style.animation = null;
+        target.classList.add("active");
+    }
+
+    function goBack() {
+        document.querySelectorAll(".sub-view").forEach(el => {
+            el.classList.remove("active");
+        });
+
+        const mainMenu = document.getElementById("mainMenu");
+        mainMenu.style.animation = 'none';
+        mainMenu.offsetHeight;
+        mainMenu.style.animation = null;
+        mainMenu.style.display = "flex";
+    }
+
+    // 4. MÔ PHỎNG ĐẦU PHUN, TỐC ĐỘ, ĐÈN & LOGO
+    function updateNozzle() {
+        const x = Math.min(220, Math.max(0, parseFloat(document.getElementById('valX').textContent) || 0));
+        const y = Math.min(220, Math.max(0, parseFloat(document.getElementById('valY').textContent) || 0));
+        const dot = document.getElementById('nozzleDot');
+        dot.style.left = `calc(${(x / 220) * 100}% - 7px)`;
+        dot.style.bottom = `calc(${(y / 220) * 100}% - 7px)`;
+    }
+
+    function syncSpeed(val) {
+        document.getElementById('speedSlider').value = val;
+        document.getElementById('speedInput').value = val;
+        document.getElementById('feedrateLabel').textContent = val + "%";
+    }
+
+    function updateSpeed() {
+        if (!isServerConnected || !client) {
+            alert("Vui lòng kết nối trước!");
+            return;
+        }
+        const deviceId = document.getElementById('deviceId').value.trim();
+        const speedVal = document.getElementById('speedInput').value;
+        client.publish("iot/" + deviceId + "/V2", speedVal.toString(), { qos: 0 });
+        alert("Đã cập nhật tốc độ: " + speedVal + "%");
+    }
+
+    function toggleChamberLed() {
+        if (!isServerConnected || !client) {
+            alert("Vui lòng kết nối trước!");
+            return;
+        }
+        const deviceId = document.getElementById('deviceId').value.trim();
+        const nextState = !isChamberLedOn;
+        client.publish("iot/" + deviceId + "/V1", nextState ? "1" : "0", { qos: 0, retain: true });
+        updateChamberLedUI(nextState);
+    }
+
+    function updateChamberLedUI(state) {
+        isChamberLedOn = state;
+        const btn = document.getElementById('chamberLedBtn');
+        if (isChamberLedOn) {
+            btn.textContent = "💡 Đèn chiếu sáng buồng in (GPIO 20 - V1): ĐANG BẬT";
+            btn.classList.add("active");
+        } else {
+            btn.textContent = "💡 Đèn chiếu sáng buồng in (GPIO 20 - V1): ĐANG TẮT";
+            btn.classList.remove("active");
+        }
+    }
+
+    function sendLogoSize() {
+        if (!isServerConnected || !client) {
+            alert("Vui lòng kết nối trước!");
+            return;
+        }
+        const w = document.getElementById('logoWidth').value;
+        const h = document.getElementById('logoHeight').value;
+        if (!w || !h) {
+            alert("Vui lòng nhập đầy đủ chiều rộng và chiều cao!");
+            return;
+        }
+        const deviceId = document.getElementById('deviceId').value.trim();
+        const payload = JSON.stringify({ width: parseFloat(w), height: parseFloat(h) });
+        client.publish("iot/" + deviceId + "/logo", payload, { qos: 0 });
+        alert(`Đã gửi kích thước Logo: ${w} x ${h} mm`);
+    }
+
+    function sendQuickCommand(cmd) {
+        if (!isServerConnected || !client) {
+            alert("Vui lòng kết nối trước!");
+            return;
+        }
+        const deviceId = document.getElementById('deviceId').value.trim();
+        client.publish("iot/" + deviceId + "/cmd", cmd, { qos: 0 });
+    }
+
+    function triggerEmergencyStop() {
+        sendQuickCommand('STOP');
+        if (isServerConnected && client) {
+            const deviceId = document.getElementById('deviceId').value.trim();
+            client.publish("iot/" + deviceId + "/start", "0", { qos: 0, retain: true });
+        }
+        updateStartStopUI(false, true);
+    }
+</script>
+
+</body>
+</html>
