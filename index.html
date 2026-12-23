@@ -89,16 +89,32 @@
         .status-badge.online .dot { animation: pulseDot 1.5s infinite; }
         @keyframes pulseDot { 0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); } 70% { box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); } 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); } }
 
-        /* 2. START / STOP & ĐÈN BÁO */
-        .control-box { display: flex; justify-content: space-between; align-items: center; padding: 20px 38px; background: var(--control-bg); }
-        .btn-start { width: 94px; height: 94px; border-radius: 50%; border: none; position: relative; overflow: hidden; z-index: 1; color: #fff; font-size: 18px; font-weight: 800; cursor: pointer; box-shadow: 0 6px 22px rgba(16, 185, 129, 0.3); display: flex; align-items: center; justify-content: center; transition: transform 0.25s; }
+        /* 2. START / STOP, SỐ LƯỢNG MẪU IN & ĐÈN BÁO */
+        .control-box { display: flex; justify-content: space-between; align-items: center; padding: 20px 28px; background: var(--control-bg); gap: 10px; }
+        .btn-start { width: 94px; height: 94px; flex-shrink: 0; border-radius: 50%; border: none; position: relative; overflow: hidden; z-index: 1; color: #fff; font-size: 18px; font-weight: 800; cursor: pointer; box-shadow: 0 6px 22px rgba(16, 185, 129, 0.3); display: flex; align-items: center; justify-content: center; transition: transform 0.25s; }
         .btn-start::before { content: ""; position: absolute; inset: 0; z-index: -2; background: conic-gradient(from var(--glow-angle), transparent 0deg, transparent 200deg, #10b981 260deg, #6ee7b7 325deg, #ffffff 355deg, transparent 360deg); }
         .btn-start::after { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: radial-gradient(circle at 30% 30%, #334155, #1e293b); z-index: -1; }
         .btn-start.running { box-shadow: 0 0 28px var(--red-glow); }
         .btn-start.running::before { background: conic-gradient(from var(--glow-angle), transparent 0deg, transparent 200deg, #dc2626 260deg, #f87171 325deg, #ffffff 355deg, transparent 360deg); }
         .btn-start.running::after { background: radial-gradient(circle at 30% 30%, #ef4444, #991b1b); }
 
-        .indicator-group { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+        .sample-counter-group { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+        .sample-counter-label { font-weight: 700; font-size: 14px; color: var(--text-main); text-align: center; }
+        .sample-counter-circle {
+            width: 64px; height: 64px; border-radius: 50%;
+            background: var(--box-bg); border: 2.5px solid var(--border-color);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 22px; font-weight: 800; color: var(--text-main);
+            font-family: 'Consolas', monospace;
+            transition: transform 0.2s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+        }
+        .sample-counter-circle.updated {
+            transform: scale(1.1);
+            border-color: var(--green);
+            box-shadow: 0 0 16px var(--green-glow);
+        }
+
+        .indicator-group { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 94px; }
         .led-circle { width: 60px; height: 60px; border-radius: 50%; border: 3px solid rgba(148, 163, 184, 0.35); }
         @keyframes breatheYellow { 0%, 100% { opacity: 0.45; transform: scale(0.95); box-shadow: 0 0 8px rgba(245, 158, 11, 0.25); } 50% { opacity: 1; transform: scale(1.04); box-shadow: 0 0 28px rgba(251, 191, 36, 0.85); } }
         @keyframes breatheGreen { 0%, 100% { opacity: 0.5; transform: scale(0.95); box-shadow: 0 0 10px rgba(16, 185, 129, 0.3); } 50% { opacity: 1; transform: scale(1.05); box-shadow: 0 0 30px rgba(52, 211, 153, 0.9); } }
@@ -165,7 +181,14 @@
         .quick-card-header { font-size: 13.5px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
         .octagon-icon { display: inline-block; width: 14px; height: 14px; background-color: var(--red); clip-path: polygon(30% 0%, 70% 0%, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0% 70%, 0% 30%); }
         .quick-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-        @media (max-width: 500px) { .quick-actions { grid-template-columns: 1fr; } .menu-card { width: 165px; height: 118px; } }
+        @media (max-width: 500px) {
+            .quick-actions { grid-template-columns: 1fr; }
+            .menu-card { width: 165px; height: 118px; }
+            .control-box { padding: 18px 16px; }
+            .btn-start { width: 82px; height: 82px; font-size: 16px; }
+            .sample-counter-circle { width: 58px; height: 58px; font-size: 20px; }
+            .led-circle { width: 54px; height: 54px; }
+        }
         .btn-home, .btn-stop-emergency { position: relative; overflow: hidden; z-index: 1; border: none; padding: 15px 16px; border-radius: 12px; font-size: 14.5px; font-weight: 700; color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; }
         .btn-home { background: #1e2530; }
         .btn-home::before { content: ""; position: absolute; inset: 0; z-index: -2; background: conic-gradient(from var(--glow-angle), transparent 0deg, transparent 200deg, #0284c7 260deg, #38bdf8 325deg, #ffffff 355deg, transparent 360deg); }
@@ -212,6 +235,12 @@
 
     <div class="card-box control-box">
         <button id="btnStart" class="btn-start" onclick="toggleStartStop()"><span>▶ Start</span></button>
+
+        <div class="sample-counter-group">
+            <span class="sample-counter-label">Số lượng mẫu in</span>
+            <div id="sampleCountCircle" class="sample-counter-circle">0</div>
+        </div>
+
         <div class="indicator-group">
             <div id="statusLed" class="led-circle led-yellow"></div>
             <span id="ledLabel" class="indicator-label">Đèn báo (Dừng)</span>
@@ -427,7 +456,7 @@
                     return;
                 }
 
-                if (topic.endsWith("/x") || topic.endsWith("/y") || topic.endsWith("/z") || topic.endsWith("/speed")) {
+                if (topic.endsWith("/x") || topic.endsWith("/y") || topic.endsWith("/z") || topic.endsWith("/speed") || topic.endsWith("/count")) {
                     markDeviceAlive();
                 }
 
@@ -442,7 +471,9 @@
                         activateErrorAlert(12);
                     }
                 }
-              
+                else if (topic.endsWith("/count")) {
+                    updateSampleCount(val);
+                }
                 else if (topic.endsWith("/x")) {
                     document.getElementById('valX').textContent = parseFloat(val).toFixed(2);
                     updateNozzle();
@@ -467,6 +498,16 @@
             if (client) client.end();
             resetConnectionUI();
         }
+    }
+
+    function updateSampleCount(val) {
+        const circle = document.getElementById('sampleCountCircle');
+        const countNum = parseInt(val, 10);
+        circle.textContent = isNaN(countNum) ? val : countNum;
+        circle.classList.add('updated');
+        setTimeout(() => {
+            circle.classList.remove('updated');
+        }, 300);
     }
 
     function markDeviceAlive() {
