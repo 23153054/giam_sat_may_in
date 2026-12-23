@@ -55,8 +55,8 @@
         }
 
         body.no-glow { animation: none !important; }
-        body.no-glow .card-box::before, body.no-glow .btn-connect::before, body.no-glow .btn-start::before, body.no-glow .menu-card::before, body.no-glow .btn-home::before, body.no-glow .btn-stop-emergency::before { display: none !important; }
-        body.no-glow .card-box, body.no-glow .menu-card { border: 1px solid var(--border-color) !important; }
+        body.no-glow .card-box::before, body.no-glow .btn-connect::before, body.no-glow .btn-start::before, body.no-glow .menu-card::before, body.no-glow .btn-home::before, body.no-glow .btn-stop-emergency::before, body.no-glow .logo-select-card::before { display: none !important; }
+        body.no-glow .card-box, body.no-glow .menu-card, body.no-glow .logo-select-card { border: 1px solid var(--border-color) !important; }
 
         .app-container { width: 100%; max-width: 620px; display: flex; flex-direction: column; gap: 18px; }
         .card-box { position: relative; overflow: hidden; z-index: 1; background: var(--card-bg); border-radius: 20px; padding: 18px 22px; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.35); }
@@ -134,6 +134,19 @@
         .btn-back { background: var(--box-bg); color: var(--text-main); border: 1px solid var(--border-color); border-radius: 10px; padding: 7px 14px; font-size: 14px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 6px; }
         .sub-title { font-size: 15.5px; font-weight: 700; color: var(--text-main); display: flex; align-items: center; gap: 6px; }
 
+        /* GIAO DIỆN CHỌN LOGO 1 / LOGO 2 */
+        .logo-select-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; padding: 8px 0 4px 0; }
+        .logo-select-card { height: 155px; border-radius: 24px; position: relative; overflow: hidden; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; cursor: pointer; background: var(--card-bg); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22); transition: transform 0.25s ease; }
+        .logo-select-card::before { content: ""; position: absolute; inset: 0; z-index: -2; background: conic-gradient(from var(--glow-angle), transparent 0deg, transparent 200deg, #7c3aed 260deg, #e879f9 325deg, #fbcfe8 355deg, transparent 360deg); }
+        .logo-select-card::after { content: ""; position: absolute; inset: 2.5px; background: var(--menu-inner-bg); border-radius: 21.5px; z-index: -1; }
+        .logo-select-card:hover { transform: translateY(-4px) scale(1.02); }
+        .logo-select-card:hover::after { background: var(--menu-inner-hover); }
+        .logo-circle-badge { width: 84px; height: 84px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, rgba(168, 85, 247, 0.22), rgba(139, 92, 246, 0.08)); border: 1.5px solid rgba(168, 85, 247, 0.35); display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 800; color: var(--text-main); }
+        .logo-status-tag { font-size: 11.5px; font-weight: 600; padding: 3px 10px; border-radius: 12px; }
+        .tag-active { background: rgba(16, 185, 129, 0.15); color: var(--green); border: 1px solid rgba(16, 185, 129, 0.35); }
+        .tag-inactive { background: rgba(148, 163, 184, 0.15); color: var(--text-muted); border: 1px solid rgba(148, 163, 184, 0.35); }
+        .info-banner { background: rgba(59, 130, 246, 0.12); border: 1px solid rgba(59, 130, 246, 0.35); color: #60a5fa; padding: 9px 14px; border-radius: 12px; font-size: 12.5px; font-weight: 600; text-align: center; display: none; }
+
         .axis-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
         .axis-box { background-color: var(--box-bg); border: 1px solid var(--border-color); border-radius: 12px; padding: 12px; text-align: center; }
         .axis-label { font-size: 11.5px; color: var(--text-muted); font-weight: 700; margin-bottom: 4px; }
@@ -147,8 +160,6 @@
         input[type="range"] { flex: 1; accent-color: var(--green); cursor: pointer; }
         input[type="number"] { padding: 7px 10px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--card-bg); color: var(--text-main); font-size: 15px; font-weight: 700; width: 85px; text-align: center; outline: none; }
         .btn-action { background: linear-gradient(135deg, #3b82f6, #2563eb); color: white; border: none; padding: 12px; border-radius: 12px; font-size: 14.5px; font-weight: 700; cursor: pointer; width: 100%; }
-        .btn-led-chamber { background: var(--box-bg); color: var(--text-main); border: 1px solid var(--border-color); padding: 12px; border-radius: 12px; font-size: 14px; font-weight: 700; cursor: pointer; width: 100%; }
-        .btn-led-chamber.active { background: rgba(250, 204, 21, 0.2); border-color: #eab308; color: #ca8a04; }
 
         /* 4. LỆNH NHANH */
         .quick-card-header { font-size: 13.5px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
@@ -229,19 +240,35 @@
         </div>
 
         <div id="viewSpeed" class="card-box sub-view">
-            <div class="sub-header"><button class="btn-back" onclick="goBack()"><span>◀</span> Trở lại</button><div class="sub-title"><span>⚡</span> Điều chỉnh tốc độ & Đèn</div></div>
+            <div class="sub-header"><button class="btn-back" onclick="goBack()"><span>◀</span> Trở lại</button><div class="sub-title"><span>⚡</span> Điều chỉnh tốc độ</div></div>
             <div class="data-row"><span>Tốc độ thực tế hiện tại:</span><strong id="realSpeed" style="color: var(--green); font-size: 16px;">0 mm/s</strong></div>
             <div class="data-row"><span>Tốc độ hệ số in (Feedrate):</span><strong id="feedrateLabel" style="color: #60a5fa;">100%</strong></div>
             <div class="slider-group">
                 <input type="range" id="speedSlider" min="10" max="250" value="100" oninput="syncSpeed(this.value)">
                 <input type="number" id="speedInput" min="10" max="250" value="100" oninput="syncSpeed(this.value)">
             </div>
-            <button class="btn-action" onclick="updateSpeed()">🚀 Cập nhật tốc độ (V2)</button>
-            <button id="chamberLedBtn" class="btn-led-chamber" onclick="toggleChamberLed()">💡 Đèn chiếu sáng buồng in (GPIO 20 - V1): ĐANG TẮT</button>
+            <button class="btn-action" onclick="updateSpeed()">🚀 Cập nhật tốc độ</button>
         </div>
 
+        <!-- MÀN HÌNH CHỌN LOGO 1 / LOGO 2 -->
         <div id="viewLogo" class="card-box sub-view">
-            <div class="sub-header"><button class="btn-back" onclick="goBack()"><span>◀</span> Trở lại</button><div class="sub-title"><span>📐</span> Cài đặt kích thước Logo và chọn logo</div></div>
+            <div class="sub-header"><button class="btn-back" onclick="goBack()"><span>◀</span> Trở lại</button><div class="sub-title"><span>📐</span> Chọn logo</div></div>
+            <div class="logo-select-grid">
+                <div class="logo-select-card" onclick="openLogoConfig(1)">
+                    <div class="logo-circle-badge">Logo 1</div>
+                    <span id="badgeLogo1" class="logo-status-tag" style="display: none;"></span>
+                </div>
+                <div class="logo-select-card" onclick="openLogoConfig(2)">
+                    <div class="logo-circle-badge">Logo 2</div>
+                    <span id="badgeLogo2" class="logo-status-tag" style="display: none;"></span>
+                </div>
+            </div>
+        </div>
+
+        <!-- MÀN HÌNH CÀI ĐẶT KÍCH THƯỚC LOGO -->
+        <div id="viewLogoConfig" class="card-box sub-view">
+            <div class="sub-header"><button class="btn-back" onclick="backToLogoSelect()"><span>◀</span> Trở lại</button><div class="sub-title" id="logoConfigTitle"><span>📐</span> Cài đặt kích thước Logo và chọn logo</div></div>
+            <div id="logoInfoBanner" class="info-banner"></div>
             <div class="data-row"><span>Kích thước logo (mm):</span><input type="number" id="logoWidth" placeholder="50" min="1" max="220"></div>
             <div class="data-row"><span>khoảng cách tới switch (mm):</span><input type="number" id="logoHeight" placeholder="50" min="1" max="220"></div>
             <button class="btn-action" onclick="sendLogoSize()">📤 Xác nhận & Gửi kích thước</button>
@@ -332,17 +359,24 @@
         localStorage.removeItem('printer_custom_bg');
     }
 
-    // LOGIC GỐC KẾT NỐI MQTT & ESP32-S3 (GIỮ NGUYÊN 100%)
+    // LOGIC GỐC KẾT NỐI MQTT & ESP32-S3 
     let client = null;
     let isServerConnected = false;
     let isDeviceOnline = false;
     let isPrinting = false;      // 0 = Stop, 1 = Start
-    let isChamberLedOn = false;  // V1 (GPIO 20)
     let watchdogTimer = null;
 
     let isErrorLocked = false;
     let errorCountdownInterval = null;
     let errorSecondsLeft = 0;
+
+    // BIẾN LƯU TRỮ & CHUYỂN ĐỔI LOGO 1 / LOGO 2
+    let currentEditingLogo = 1;
+    let activeLogo = null; // null = chưa chọn, 1 = đang chạy Logo 1, 2 = đang chạy Logo 2
+    let logoData = {
+        1: { width: "", height: "" },
+        2: { width: "", height: "" }
+    };
 
     function toggleConnection() {
         const btn = document.getElementById('connectBtn');
@@ -408,9 +442,7 @@
                         activateErrorAlert(12);
                     }
                 }
-                else if (topic.endsWith("/V1")) {
-                    updateChamberLedUI(val === "1");
-                }
+              
                 else if (topic.endsWith("/x")) {
                     document.getElementById('valX').textContent = parseFloat(val).toFixed(2);
                     updateNozzle();
@@ -591,6 +623,61 @@
         mainMenu.style.display = "flex";
     }
 
+    function openLogoConfig(logoNum) {
+        currentEditingLogo = logoNum;
+        document.getElementById('logoConfigTitle').innerHTML = `<span>📐</span> Cài đặt kích thước Logo ${logoNum}`;
+
+        const wInput = document.getElementById('logoWidth');
+        const hInput = document.getElementById('logoHeight');
+        const banner = document.getElementById('logoInfoBanner');
+
+        // Khôi phục lại số liệu đã nhập trước đó của logo này (nếu có)
+        wInput.value = logoData[logoNum].width;
+        hInput.value = logoData[logoNum].height;
+
+        if (activeLogo !== null && activeLogo !== logoNum) {
+            banner.style.display = "block";
+            banner.textContent = `ℹ️ Máy đang chạy theo Logo ${activeLogo}. Nhấn "Xác nhận & Gửi kích thước" bên dưới để chuyển máy sang dùng Logo ${logoNum}.`;
+        } else if (activeLogo === logoNum) {
+            banner.style.display = "block";
+            banner.textContent = `✓ Máy hiện đang sử dụng số liệu của Logo ${logoNum}.`;
+        } else {
+            banner.style.display = "none";
+        }
+
+        openSubView('viewLogoConfig');
+    }
+
+    function backToLogoSelect() {
+        // Lưu tạm giá trị đang gõ để không bị mất khi quay lại
+        logoData[currentEditingLogo].width = document.getElementById('logoWidth').value;
+        logoData[currentEditingLogo].height = document.getElementById('logoHeight').value;
+        openSubView('viewLogo');
+    }
+
+    function updateLogoSelectBadges() {
+        const b1 = document.getElementById('badgeLogo1');
+        const b2 = document.getElementById('badgeLogo2');
+
+        if (activeLogo === 1) {
+            b1.style.display = "inline-block";
+            b1.className = "logo-status-tag tag-active";
+            b1.textContent = "✓ Đang dùng";
+
+            b2.style.display = "inline-block";
+            b2.className = "logo-status-tag tag-inactive";
+            b2.textContent = "Không dùng";
+        } else if (activeLogo === 2) {
+            b2.style.display = "inline-block";
+            b2.className = "logo-status-tag tag-active";
+            b2.textContent = "✓ Đang dùng";
+
+            b1.style.display = "inline-block";
+            b1.className = "logo-status-tag tag-inactive";
+            b1.textContent = "Không dùng";
+        }
+    }
+
     function updateNozzle() {
         const x = Math.min(220, Math.max(0, parseFloat(document.getElementById('valX').textContent) || 0));
         const y = Math.min(220, Math.max(0, parseFloat(document.getElementById('valY').textContent) || 0));
@@ -616,29 +703,6 @@
         alert("Đã cập nhật tốc độ: " + speedVal + "%");
     }
 
-    function toggleChamberLed() {
-        if (!isServerConnected || !client) {
-            alert("Vui lòng kết nối trước!");
-            return;
-        }
-        const deviceId = document.getElementById('deviceId').value.trim();
-        const nextState = !isChamberLedOn;
-        client.publish("iot/" + deviceId + "/V1", nextState ? "1" : "0", { qos: 0, retain: true });
-        updateChamberLedUI(nextState);
-    }
-
-    function updateChamberLedUI(state) {
-        isChamberLedOn = state;
-        const btn = document.getElementById('chamberLedBtn');
-        if (isChamberLedOn) {
-            btn.textContent = "💡 Đèn chiếu sáng buồng in (GPIO 20 - V1): ĐANG BẬT";
-            btn.classList.add("active");
-        } else {
-            btn.textContent = "💡 Đèn chiếu sáng buồng in (GPIO 20 - V1): ĐANG TẮT";
-            btn.classList.remove("active");
-        }
-    }
-
     function sendLogoSize() {
         if (!isServerConnected || !client) {
             alert("Vui lòng kết nối trước!");
@@ -650,10 +714,23 @@
             alert("Vui lòng nhập đầy đủ chiều rộng và chiều cao!");
             return;
         }
+
+        // Lưu lại kích thước đã nhập và đặt logo hiện tại làm logo đang chạy
+        logoData[currentEditingLogo].width = w;
+        logoData[currentEditingLogo].height = h;
+        activeLogo = currentEditingLogo;
+        const otherLogo = currentEditingLogo === 1 ? 2 : 1;
+
+        updateLogoSelectBadges();
+
+        const banner = document.getElementById('logoInfoBanner');
+        banner.style.display = "block";
+        banner.textContent = `✓ Máy hiện đang sử dụng số liệu của Logo ${currentEditingLogo}.`;
+
         const deviceId = document.getElementById('deviceId').value.trim();
-        const payload = JSON.stringify({ width: parseFloat(w), height: parseFloat(h) });
+        const payload = JSON.stringify({ logo: currentEditingLogo, width: parseFloat(w), height: parseFloat(h) });
         client.publish("iot/" + deviceId + "/logo", payload, { qos: 0 });
-        alert(`Đã gửi kích thước Logo: ${w} x ${h} mm`);
+        alert(`Đã gửi kích thước Logo ${currentEditingLogo}: ${w} x ${h} mm.\n(Số liệu bên Logo ${otherLogo} tạm không dùng)`);
     }
 
     function sendQuickCommand(cmd) {
