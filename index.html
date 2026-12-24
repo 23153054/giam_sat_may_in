@@ -225,6 +225,10 @@
         .reporter-row:last-child { border-bottom: none; padding-bottom: 0; }
         .reporter-key { color: var(--text-muted); font-weight: 500; }
         .reporter-val { color: var(--text-main); font-weight: 700; font-family: 'Consolas', monospace; }
+        .modal-box { max-height: 88vh; overflow-y: auto; }
+        .reporter-person { display: flex; flex-direction: column; gap: 6px; padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1.5px solid var(--border-color); }
+        .reporter-person:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+        .reporter-info-box.show { display: flex; }
 
     </style>
 </head>
@@ -347,13 +351,39 @@
         </div>
         <div class="setting-item setting-item-clickable" onclick="toggleReporterInfo()">
             <div class="setting-row">
-                <div><div class="setting-label">👤 Thông tin báo thủ</div><div class="setting-desc">Nhấn để xem thông tin người dùng</div></div>
+                <div><div class="setting-label">👤 Thông tin báo thủ</div><div class="setting-desc">Nhấn để xem thông tin</div></div>
                 <span id="reporterArrow" style="color: var(--text-muted); font-size: 13px; transition: transform 0.25s;">▼</span>
             </div>
             <div id="reporterInfoBox" class="reporter-info-box" onclick="event.stopPropagation()">
-                <div class="reporter-row"><span class="reporter-key">Họ và tên:</span><span class="reporter-val">Tuấn Đại ka xã hội đen</span></div>
-                <div class="reporter-row"><span class="reporter-key">MSSV:</span><span class="reporter-val" style="color: #60a5fa;">08001</span></div>
-                <div class="reporter-row"><span class="reporter-key">SĐT:</span><span class="reporter-val" style="color: var(--green);">0747333143</span></div>
+                
+                <!-- Người 1 -->
+                <div class="reporter-person">
+                    <div class="reporter-row"><span class="reporter-key">1. Họ & tên:</span><span class="reporter-val">Tuấn đại ka xã hội đen</span></div>
+                    <div class="reporter-row"><span class="reporter-key">MSSV:</span><span class="reporter-val" style="color: #60a5fa;">08001</span></div>
+                    <div class="reporter-row"><span class="reporter-key">SĐT:</span><span class="reporter-val" style="color: var(--green);">0000000000</span></div>
+                </div>
+
+                <!-- Người 2 -->
+                <div class="reporter-person">
+                    <div class="reporter-row"><span class="reporter-key">2. Họ & tên:</span><span class="reporter-val"> </span></div>
+                    <div class="reporter-row"><span class="reporter-key">MSSV:</span><span class="reporter-val" style="color: #60a5fa;">08002</span></div>
+                    <div class="reporter-row"><span class="reporter-key">SĐT:</span><span class="reporter-val" style="color: var(--green);"> </span></div>
+                </div>
+
+                <!-- Người 3 -->
+                <div class="reporter-person">
+                    <div class="reporter-row"><span class="reporter-key">3. Họ & tên:</span><span class="reporter-val"> </span></div>
+                    <div class="reporter-row"><span class="reporter-key">MSSV:</span><span class="reporter-val" style="color: #60a5fa;">08003</span></div>
+                    <div class="reporter-row"><span class="reporter-key">SĐT:</span><span class="reporter-val" style="color: var(--green);"> </span></div>
+                </div>
+
+                <!-- Người 4 -->
+                <div class="reporter-person">
+                    <div class="reporter-row"><span class="reporter-key">4. Họ & tên:</span><span class="reporter-val"> </span></div>
+                    <div class="reporter-row"><span class="reporter-key">MSSV:</span><span class="reporter-val" style="color: #60a5fa;">08004</span></div>
+                    <div class="reporter-row"><span class="reporter-key">SĐT:</span><span class="reporter-val" style="color: var(--green);"> </span></div>
+                </div>
+
             </div>
         </div>
     </div>
