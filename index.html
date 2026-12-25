@@ -281,7 +281,21 @@
         .modal-overlay.open { display: flex; }
         .modal-box { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 20px; width: 100%; max-width: 420px; padding: 22px; box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5); display: flex; flex-direction: column; gap: 14px; }
         .modal-header { display: flex; justify-content: space-between; align-items: center; padding-bottom: 12px; border-bottom: 1px solid var(--border-color); }
-        .modal-title { font-size: 17px; font-weight: 700; display: flex; align-items: center; gap: 8px; color: var(--text-main); }
+        .online-counter-pill {
+            background: rgba(16, 185, 129, 0.15);
+            color: var(--green);
+            border: 1px solid rgba(16, 185, 129, 0.35);
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            margin-left: auto;
+            margin-right: 10px;
+        }
+	.modal-title { font-size: 17px; font-weight: 700; display: flex; align-items: center; gap: 8px; color: var(--text-main); }
         .btn-close-modal { background: var(--box-bg); border: 1px solid var(--border-color); color: var(--text-main); width: 32px; height: 32px; border-radius: 8px; font-size: 16px; cursor: pointer; }
         .setting-item { display: flex; flex-direction: column; gap: 8px; background: var(--box-bg); border: 1px solid var(--border-color); padding: 13px 14px; border-radius: 14px; }
         .setting-row { display: flex; justify-content: space-between; align-items: center; }
@@ -430,8 +444,16 @@
 
 <div id="settingsModal" class="modal-overlay" onclick="closeSettingsOutside(event)">
     <div class="modal-box">
-        <div class="modal-header"><div class="modal-title"><span>⚙️</span> Cài đặt giao diện</div><button class="btn-close-modal" onclick="closeSettings()">✕</button></div>
-        <div class="setting-item">
+        <div class="modal-header">
+            <div class="modal-title"><span>⚙️</span> Cài đặt giao diện</div>
+            <div id="onlineUsersBadge" class="online-counter-pill" title="Số người đang kết nối (Tối đa 20 người)">
+                <span>👤</span>
+                <span id="onlineUsersCount">0</span>
+            </div>
+            <button class="btn-close-modal" onclick="closeSettings()">✕</button>
+        </div>
+
+            <div class="setting-item">
             <div class="setting-row">
                 <div><div class="setting-label">🌓 Chế độ nền trắng (Sáng)</div><div class="setting-desc">Bật để dùng nền trắng, tắt để dùng nền đen</div></div>
                 <label class="switch"><input type="checkbox" id="toggleLightMode" onchange="toggleTheme(this.checked)"><span class="slider-toggle"></span></label>
@@ -578,8 +600,13 @@
             client.publish("iot/" + deviceId + "/bg", "CLEAR", { qos: 0, retain: true });
         }
     }
+    // GIỚI HẠN 20 NGƯỜI TRUY CẬP CÙNG LÚC
+    const MAX_ALLOWED_USERS = 20;
+    let activeWebClients = {};
+    let myWebClientId = "web_3dprinter_" + Math.random().toString(16).substr(2, 8);
+    let presenceTimer = null;
 
-	// LOGIC GỐC KẾT NỐI MQTT & ESP32-S3 
+    // LOGIC GỐC KẾT NỐI MQTT & ESP32-S3 
     let client = null;
     let isServerConnected = false;
     let isDeviceOnline = false;
@@ -617,12 +644,18 @@
             setDeviceStatus('waiting');
 
             const brokerUrl = "wss://broker.emqx.io:8084/mqtt";
-            const clientId = "web_3dprinter_" + Math.random().toString(16).substr(2, 8);
+            const presenceTopic = "iot/" + deviceId + "/clients/" + myWebClientId;
 
             client = mqtt.connect(brokerUrl, {
-                clientId: clientId,
+                clientId: myWebClientId,
                 keepalive: 15,
-                reconnectPeriod: 1000
+                reconnectPeriod: 1000,
+                will: {
+                    topic: presenceTopic,
+                    payload: "OFF",
+                    qos: 0,
+                    retain: true
+                }
             });
 
             client.on('connect', function () {
@@ -635,10 +668,47 @@
                 client.publish("iot/" + deviceId + "/ping", "1", { qos: 0 });
 				// Hỏi các máy đang kết nối xem có hình nền nào đang dùng không
                 client.publish("iot/" + deviceId + "/bg_req", "GET_BG", { qos: 0 });
+		
+		// Báo danh máy này đang online
+                activeWebClients = {};
+                activeWebClients[myWebClientId] = Date.now();
+                updateOnlineUsersUI();
+                client.publish(presenceTopic, "ON", { qos: 0, retain: true });
+
+                clearInterval(presenceTimer);
+                presenceTimer = setInterval(() => {
+                    if (isServerConnected && client) {
+                        activeWebClients[myWebClientId] = Date.now();
+                        client.publish(presenceTopic, "ON", { qos: 0, retain: true });
+                        cleanupStaleClients();
+                    }
+                }, 10000);
             });
 
             client.on('message', function (topic, message) {
                 const val = message.toString();
+
+		// Theo dõi số lượng người đang truy cập & giới hạn tối đa 20 người
+                if (topic.includes("/clients/")) {
+                    const senderId = topic.split("/clients/")[1];
+                    if (val === "ON") {
+                        activeWebClients[senderId] = Date.now();
+                    } else {
+                        delete activeWebClients[senderId];
+                    }
+                    cleanupStaleClients();
+
+                    const sortedIds = Object.keys(activeWebClients).sort();
+                    if (sortedIds.length > MAX_ALLOWED_USERS && sortedIds.indexOf(myWebClientId) >= MAX_ALLOWED_USERS) {
+                        alert(`Hệ thống đã đạt giới hạn tối đa (${MAX_ALLOWED_USERS} người dùng cùng lúc). Vui lòng quay lại sau!`);
+                        if (client) {
+                            client.publish("iot/" + deviceId + "/clients/" + myWebClientId, "OFF", { qos: 0, retain: true });
+                            client.end();
+                        }
+                        resetConnectionUI();
+                    }
+                    return;
+                }
 
                 if (topic.endsWith("/heartbeat") || topic.endsWith("/online")) {
                     if (val === "1") {
@@ -715,7 +785,10 @@
                 resetConnectionUI();
             });
         } else {
-            if (client) client.end();
+            if (client) {
+                client.publish("iot/" + deviceId + "/clients/" + myWebClientId, "OFF", { qos: 0, retain: true });
+                client.end();
+            }
             resetConnectionUI();
         }
     }
@@ -763,10 +836,31 @@
         isServerConnected = false;
         isDeviceOnline = false;
         clearTimeout(watchdogTimer);
+        clearInterval(presenceTimer);
+        activeWebClients = {};
+        updateOnlineUsersUI();
         const btn = document.getElementById('connectBtn');
         btn.textContent = "Kết nối Wi-Fi / Máy in";
         btn.classList.remove("connected");
         setDeviceStatus('offline');
+    }
+
+    function cleanupStaleClients() {
+        const now = Date.now();
+        for (const id in activeWebClients) {
+            if (now - activeWebClients[id] > 25000) {
+                delete activeWebClients[id];
+            }
+        }
+        updateOnlineUsersUI();
+    }
+
+    function updateOnlineUsersUI() {
+        const count = Object.keys(activeWebClients).length;
+        const el = document.getElementById('onlineUsersCount');
+        if (el) {
+            el.textContent = count;
+        }
     }
 
     function toggleStartStop() {
