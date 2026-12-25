@@ -633,6 +633,8 @@
                 setDeviceStatus('waiting');
                 client.subscribe("iot/" + deviceId + "/#", { qos: 0 });
                 client.publish("iot/" + deviceId + "/ping", "1", { qos: 0 });
+				// Hỏi các máy đang kết nối xem có hình nền nào đang dùng không
+                client.publish("iot/" + deviceId + "/bg_req", "GET_BG", { qos: 0 });
             });
 
             client.on('message', function (topic, message) {
@@ -654,6 +656,16 @@
                     } else if (val.startsWith("data:image")) {
                         applyBackgroundImage(val);
                         try { localStorage.setItem('printer_custom_bg', val); } catch (err) {}
+                    }
+                    return;
+                }
+
+				// Khi có máy mới kết nối gửi yêu cầu GET_BG, nếu máy này đang có hình nền thì gửi sang cho máy kia
+                if (topic.endsWith("/bg_req") && val === "GET_BG") {
+                    const currentBg = localStorage.getItem('printer_custom_bg');
+                    if (currentBg && currentBg.startsWith("data:image")) {
+                        const deviceId = document.getElementById('deviceId').value.trim();
+                        client.publish("iot/" + deviceId + "/bg", currentBg, { qos: 0, retain: true });
                     }
                     return;
                 }
