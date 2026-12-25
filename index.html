@@ -9,15 +9,15 @@
         :root {
             --bg-dark: #0f1117;
             --bg-gradient: radial-gradient(circle at top, #171d2b 0%, #0f1117 65%);
-            --card-bg: #181c25;
-            --card-hover: #212633;
-            --box-bg: #12151c;
+            --card-bg: rgba(24, 28, 37, 0.72);
+            --card-hover: rgba(33, 38, 51, 0.85);
+            --box-bg: rgba(18, 21, 28, 0.65);
             --text-main: #f1f5f9;
             --text-muted: #94a3b8;
-            --border-color: #2b3240;
-            --control-bg: linear-gradient(145deg, #1b202b, #151922);
-            --menu-inner-bg: linear-gradient(145deg, #1d222e, #151922);
-            --menu-inner-hover: linear-gradient(145deg, #232938, #191e29);
+            --border-color: rgba(148, 163, 184, 0.25);
+            --control-bg: linear-gradient(145deg, rgba(27, 32, 43, 0.75), rgba(21, 25, 34, 0.75));
+            --menu-inner-bg: linear-gradient(145deg, rgba(29, 34, 46, 0.75), rgba(21, 25, 34, 0.75));
+            --menu-inner-hover: linear-gradient(145deg, rgba(35, 41, 56, 0.88), rgba(25, 30, 41, 0.88));
             --green: #10b981;
             --green-glow: rgba(16, 185, 129, 0.45);
             --red: #ef4444;
@@ -32,15 +32,15 @@
         body.light-theme {
             --bg-dark: #f1f5f9;
             --bg-gradient: radial-gradient(circle at top, #ffffff 0%, #e2e8f0 80%);
-            --card-bg: #ffffff;
-            --card-hover: #f1f5f9;
-            --box-bg: #f1f5f9;
+            --card-bg: rgba(255, 255, 255, 0.72);
+            --card-hover: rgba(241, 245, 249, 0.85);
+            --box-bg: rgba(241, 245, 249, 0.68);
             --text-main: #0f172a;
             --text-muted: #475569;
-            --border-color: #cbd5e1;
-            --control-bg: linear-gradient(145deg, #ffffff, #f8fafc);
-            --menu-inner-bg: linear-gradient(145deg, #ffffff, #f8fafc);
-            --menu-inner-hover: linear-gradient(145deg, #f1f5f9, #e2e8f0);
+            --border-color: rgba(148, 163, 184, 0.45);
+            --control-bg: linear-gradient(145deg, rgba(255, 255, 255, 0.76), rgba(248, 250, 252, 0.76));
+            --menu-inner-bg: linear-gradient(145deg, rgba(255, 255, 255, 0.76), rgba(248, 250, 252, 0.76));
+            --menu-inner-hover: linear-gradient(145deg, rgba(241, 245, 249, 0.88), rgba(226, 232, 240, 0.88));
         }
 
         @property --glow-angle { syntax: '<angle>'; initial-value: 0deg; inherits: true; }
@@ -59,7 +59,7 @@
         body.no-glow .card-box, body.no-glow .menu-card, body.no-glow .logo-select-card { border: 1px solid var(--border-color) !important; }
 
         .app-container { width: 100%; max-width: 620px; display: flex; flex-direction: column; gap: 18px; }
-        .card-box { position: relative; overflow: hidden; z-index: 1; background: var(--card-bg); border-radius: 20px; padding: 18px 22px; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.35); }
+        .card-box { position: relative; overflow: hidden; z-index: 1; background: var(--card-bg); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-radius: 20px; padding: 18px 22px; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.35); }
         .card-box::before { content: ""; position: absolute; inset: 0; z-index: -2; background: conic-gradient(from var(--glow-angle), var(--border-color) 0deg, var(--border-color) 210deg, #2563eb 265deg, #38bdf8 325deg, #ffffff 355deg, var(--border-color) 360deg); }
         .card-box::after { content: ""; position: absolute; inset: 2px; background: var(--card-bg); border-radius: 18px; z-index: -1; transition: background 0.3s ease; }
         .control-box::before { background: conic-gradient(from var(--glow-angle), var(--border-color) 0deg, var(--border-color) 210deg, #059669 265deg, #34d399 325deg, #ffffff 355deg, var(--border-color) 360deg); }
@@ -152,6 +152,8 @@
             overflow: hidden; 
             z-index: 1; 
             background: var(--card-bg); 
+	    backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
             box-shadow: 0 8px 22px rgba(0, 0, 0, 0.25); 
             transition: transform 0.28s; 
         }
@@ -169,7 +171,17 @@
         .card-speed .card-icon { background: rgba(52, 211, 153, 0.15); color: #059669; }
         .card-logo .card-icon { background: rgba(232, 121, 249, 0.15); color: #c026d3; }
         
-        .card-title { font-size: 15px; font-weight: 700; color: var(--text-main); text-align: center; }
+        .card-title { 
+            font-size: 14.5px; 
+            font-weight: 700; 
+            color: var(--text-main); 
+            text-align: center;
+            background: var(--card-bg);
+            backdrop-filter: blur(8px);
+            padding: 4px 12px;
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+        }
 
         .sub-view { display: none; flex-direction: column; gap: 16px; }
         .sub-view.active { display: flex; animation: fadeSlideIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
@@ -223,6 +235,26 @@
             color: var(--green);
             font-family: 'Consolas', monospace;
             user-select: none;
+        }
+
+        /* Khoét rỗng phần ruột của viền sáng để nhìn xuyên thấu thấy hình nền */
+        .card-box::before,
+        .menu-card::before,
+        .logo-select-card::before {
+            padding: 2px;
+            -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+            -webkit-mask-composite: xor;
+            mask-composite: exclude;
+        }
+        .menu-card::before,
+        .logo-select-card::before {
+            padding: 2.5px;
+        }
+        /* Làm lớp nền bên trong (::after) trong suốt để thấy hình nền */
+        .card-box,
+        .menu-card,
+        .logo-select-card {
+            background: transparent !important;
         }	
 
         /* 4. LỆNH NHANH */
@@ -287,7 +319,7 @@
             <div class="header-title"><span>🖨️</span><span>Giám sát máy in</span></div>
         </div>
         <div class="header-controls">
-            <input type="text" id="deviceId" class="device-input" value="Esp32s3_may_in" title="ID thiết bị ESP32-S3">
+            <input type="text" id="deviceId" class="device-input" value="esp32s3_den_20" title="ID thiết bị ESP32-S3">
             <button id="connectBtn" class="btn-connect" onclick="toggleConnection()">Kết nối Wi-Fi / Máy in</button>
             <div id="statusBadge" class="status-badge"><span class="dot"></span><span id="statusText">Offline</span></div>
         </div>
@@ -499,20 +531,48 @@
         if (!file) return;
         const reader = new FileReader();
         reader.onload = function(e) {
-            applyBackgroundImage(e.target.result);
-            try { localStorage.setItem('printer_custom_bg', e.target.result); } catch (err) {}
+            const img = new Image();
+            img.onload = function() {
+                // Nén ảnh tối đa chiều rộng 1280px để truyền qua MQTT mượt mà
+                const canvas = document.createElement('canvas');
+                const maxW = 1280;
+                const scale = img.width > maxW ? maxW / img.width : 1;
+                canvas.width = img.width * scale;
+                canvas.height = img.height * scale;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+                const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.72);
+                applyBackgroundImage(compressedDataUrl);
+                try { localStorage.setItem('printer_custom_bg', compressedDataUrl); } catch (err) {}
+
+                // Đồng bộ hình nền cho tất cả người dùng khác qua MQTT (retain: true)
+                if (isServerConnected && client) {
+                    const deviceId = document.getElementById('deviceId').value.trim();
+                    client.publish("iot/" + deviceId + "/bg", compressedDataUrl, { qos: 1, retain: true });
+                } else {
+                    alert("Đã đổi hình nền trên máy này. Hãy nhấn 'Kết nối Wi-Fi / Máy in' trước khi chọn ảnh nếu muốn đồng bộ cho mọi người!");
+                }
+            };
+            img.src = e.target.result;
         };
         reader.readAsDataURL(file);
     }
 
     function applyBackgroundImage(dataUrl) {
-        document.body.style.backgroundImage = "linear-gradient(rgba(0,0,0,0.35), rgba(0,0,0,0.35)), url('" + dataUrl + "')";
+        document.body.style.backgroundImage = "url('" + dataUrl + "')";
     }
 
     function clearCustomBg() {
         document.body.style.backgroundImage = '';
         document.getElementById('bgFileInput').value = '';
         localStorage.removeItem('printer_custom_bg');
+
+        // Xóa hình nền đã lưu trên máy chủ MQTT cho tất cả mọi người
+        if (isServerConnected && client) {
+            const deviceId = document.getElementById('deviceId').value.trim();
+            client.publish("iot/" + deviceId + "/bg", "CLEAR", { qos: 1, retain: true });
+        }
     }
 
     // LOGIC GỐC KẾT NỐI MQTT & ESP32-S3 
@@ -579,6 +639,17 @@
                         markDeviceAlive();
                     } else {
                         setDeviceStatus('offline');
+                    }
+                    return;
+                }
+
+                if (topic.endsWith("/bg")) {
+                    if (val === "CLEAR" || val === "") {
+                        document.body.style.backgroundImage = '';
+                        localStorage.removeItem('printer_custom_bg');
+                    } else if (val.startsWith("data:image")) {
+                        applyBackgroundImage(val);
+                        try { localStorage.setItem('printer_custom_bg', val); } catch (err) {}
                     }
                     return;
                 }
