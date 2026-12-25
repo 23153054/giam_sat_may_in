@@ -204,6 +204,26 @@
         input[type="range"] { flex: 1; accent-color: var(--green); cursor: pointer; }
         input[type="number"] { padding: 7px 10px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--card-bg); color: var(--text-main); font-size: 15px; font-weight: 700; width: 85px; text-align: center; outline: none; }
         .btn-action { background: linear-gradient(135deg, #3b82f6, #2563eb); color: white; border: none; padding: 12px; border-radius: 12px; font-size: 14.5px; font-weight: 700; cursor: pointer; width: 100%; }
+        /* Ô hiển thị tốc độ 3 động cơ (Chỉ đọc) */
+        .motor-list { display: flex; flex-direction: column; gap: 16px; padding: 10px 18px; }
+        .motor-row { display: flex; justify-content: space-between; align-items: center; }
+        .motor-name { font-size: 17px; font-weight: 700; color: var(--text-main); }
+        .motor-speed-box {
+            min-width: 115px;
+            height: 44px;
+            padding: 0 14px;
+            background: var(--box-bg);
+            border: 2px solid var(--border-color);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            font-weight: 800;
+            color: var(--green);
+            font-family: 'Consolas', monospace;
+            user-select: none;
+        }	
 
         /* 4. LỆNH NHANH */
         .quick-card-header { font-size: 13.5px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
@@ -322,14 +342,24 @@
         </div>
 
         <div id="viewSpeed" class="card-box sub-view">
-            <div class="sub-header"><button class="btn-back" onclick="goBack()"><span>◀</span> Trở lại</button><div class="sub-title"><span>⚡</span> Điều chỉnh tốc độ</div></div>
-            <div class="data-row"><span>Tốc độ thực tế hiện tại:</span><strong id="realSpeed" style="color: var(--green); font-size: 16px;">0 mm/s</strong></div>
-            <div class="data-row"><span>Tốc độ hệ số in (Feedrate):</span><strong id="feedrateLabel" style="color: #60a5fa;">100%</strong></div>
-            <div class="slider-group">
-                <input type="range" id="speedSlider" min="10" max="250" value="100" oninput="syncSpeed(this.value)">
-                <input type="number" id="speedInput" min="10" max="250" value="100" oninput="syncSpeed(this.value)">
+            <div class="sub-header">
+                <button class="btn-back" onclick="goBack()"><span>◀</span> Trở lại</button>
+                <div class="sub-title"><span>⚡</span> Hiển thị tốc độ động cơ</div>
             </div>
-            <button class="btn-action" onclick="updateSpeed()">🚀 Cập nhật tốc độ</button>
+            <div class="motor-list">
+                <div class="motor-row">
+                    <span class="motor-name">Động cơ 1:</span>
+                    <div class="motor-speed-box" id="motor1Speed">0</div>
+                </div>
+                <div class="motor-row">
+                    <span class="motor-name">Động cơ 2:</span>
+                    <div class="motor-speed-box" id="motor2Speed">0</div>
+                </div>
+                <div class="motor-row">
+                    <span class="motor-name">Động cơ 3:</span>
+                    <div class="motor-speed-box" id="motor3Speed">0</div>
+                </div>
+            </div>
         </div>
 
         <!-- MÀN HÌNH CHỌN LOGO 1 / LOGO 2 -->
@@ -351,8 +381,8 @@
         <div id="viewLogoConfig" class="card-box sub-view">
             <div class="sub-header"><button class="btn-back" onclick="backToLogoSelect()"><span>◀</span> Trở lại</button><div class="sub-title" id="logoConfigTitle"><span>📐</span> Cài đặt kích thước Logo và chọn logo</div></div>
             <div id="logoInfoBanner" class="info-banner"></div>
-            <div class="data-row"><span>Kích thước logo (mm):</span><input type="number" id="logoWidth" placeholder="50" min="1" max="220"></div>
-            <div class="data-row"><span>khoảng cách tới switch (mm):</span><input type="number" id="logoHeight" placeholder="50" min="1" max="220"></div>
+            <div class="data-row"><span>Kích thước logo (mm):</span><input type="number" id="logoWidth" placeholder="0" min="1" max="220"></div>
+            <div class="data-row"><span>khoảng cách tới switch (mm):</span><input type="number" id="logoHeight" placeholder="0" min="1" max="220"></div>
             <button class="btn-action" onclick="sendLogoSize()">📤 Xác nhận & Gửi kích thước</button>
         </div>
     </div>
@@ -553,7 +583,7 @@
                     return;
                 }
 
-                if (topic.endsWith("/x") || topic.endsWith("/y") || topic.endsWith("/z") || topic.endsWith("/speed") || topic.endsWith("/count")) {
+                if (topic.endsWith("/x") || topic.endsWith("/y") || topic.endsWith("/z") || topic.endsWith("/DC1") || topic.endsWith("/DC2") || topic.endsWith("/DC3") || topic.endsWith("/count")) {
                     markDeviceAlive();
                 }
 
@@ -582,8 +612,14 @@
                 else if (topic.endsWith("/z")) {
                     document.getElementById('valZ').textContent = parseFloat(val).toFixed(2);
                 }
-                else if (topic.endsWith("/speed")) {
-                    document.getElementById('realSpeed').textContent = val + " mm/s";
+                else if (topic.endsWith("/DC1")) {
+                    updateMotorSpeed(1, val);
+                }
+                else if (topic.endsWith("/DC2")) {
+                    updateMotorSpeed(2, val);
+                }
+                else if (topic.endsWith("/DC3")) {
+                    updateMotorSpeed(3, val);
                 }
             });
 
@@ -668,6 +704,7 @@
         if (isError) {
             btnStart.innerHTML = "<span>▶ Start</span>";
             btnStart.classList.remove("running");
+            resetMotorSpeeds();
             setIndicatorLed("error");
             return;
         }
@@ -679,6 +716,7 @@
         } else {
             btnStart.innerHTML = "<span>▶ Start</span>";
             btnStart.classList.remove("running");
+            resetMotorSpeeds();
             if (!isErrorLocked) {
                 setIndicatorLed("stopped");
             }
@@ -824,21 +862,22 @@
         dot.style.bottom = `calc(${(y / 220) * 100}% - 7px)`;
     }
 
-    function syncSpeed(val) {
-        document.getElementById('speedSlider').value = val;
-        document.getElementById('speedInput').value = val;
-        document.getElementById('feedrateLabel').textContent = val + "%";
+    function updateMotorSpeed(motorIndex, val) {
+        const el = document.getElementById('motor' + motorIndex + 'Speed');
+        if (!el) return;
+        const num = parseFloat(val);
+        // Nếu giá trị không hợp lệ hoặc <= 0 thì hiển thị 0, ngược lại hiển thị số thực tế ESP32 gửi lên
+        if (isNaN(num) || num <= 0) {
+            el.textContent = "0";
+        } else {
+            el.textContent = num;
+        }
     }
 
-    function updateSpeed() {
-        if (!isServerConnected || !client) {
-            alert("Vui lòng kết nối trước!");
-            return;
-        }
-        const deviceId = document.getElementById('deviceId').value.trim();
-        const speedVal = document.getElementById('speedInput').value;
-        client.publish("iot/" + deviceId + "/V2", speedVal.toString(), { qos: 0 });
-        alert("Đã cập nhật tốc độ: " + speedVal + "%");
+    function resetMotorSpeeds() {
+        document.getElementById('motor1Speed').textContent = "0";
+        document.getElementById('motor2Speed').textContent = "0";
+        document.getElementById('motor3Speed').textContent = "0";
     }
 
     function sendLogoSize() {
