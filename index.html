@@ -533,25 +533,30 @@
         reader.onload = function(e) {
             const img = new Image();
             img.onload = function() {
-                // Nén ảnh tối đa chiều rộng 1280px để truyền qua MQTT mượt mà
+                // Giảm kích thước tối đa xuống 640px và chất lượng 0.45 để gói tin nhẹ (< 35KB), không bị EMQX chặn
                 const canvas = document.createElement('canvas');
-                const maxW = 1280;
+                const maxW = 640;
                 const scale = img.width > maxW ? maxW / img.width : 1;
                 canvas.width = img.width * scale;
                 canvas.height = img.height * scale;
                 const ctx = canvas.getContext('2d');
                 ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
-                const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.72);
+                const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.45);
                 applyBackgroundImage(compressedDataUrl);
                 try { localStorage.setItem('printer_custom_bg', compressedDataUrl); } catch (err) {}
 
-                // Đồng bộ hình nền cho tất cả người dùng khác qua MQTT (retain: true)
                 if (isServerConnected && client) {
                     const deviceId = document.getElementById('deviceId').value.trim();
-                    client.publish("iot/" + deviceId + "/bg", compressedDataUrl, { qos: 1, retain: true });
+                    client.publish("iot/" + deviceId + "/bg", compressedDataUrl, { qos: 0, retain: true }, function(err) {
+                        if (err) {
+                            alert("Gửi hình nền thất bại, hãy thử chọn ảnh nhẹ hơn!");
+                        } else {
+                            alert("Đã đồng bộ hình nền cho tất cả mọi người!");
+                        }
+                    });
                 } else {
-                    alert("Đã đổi hình nền trên máy này. Hãy nhấn 'Kết nối Wi-Fi / Máy in' trước khi chọn ảnh nếu muốn đồng bộ cho mọi người!");
+                    alert("Hãy nhấn 'Kết nối Wi-Fi / Máy in' trước khi chọn ảnh để đồng bộ cho mọi người!");
                 }
             };
             img.src = e.target.result;
@@ -568,14 +573,13 @@
         document.getElementById('bgFileInput').value = '';
         localStorage.removeItem('printer_custom_bg');
 
-        // Xóa hình nền đã lưu trên máy chủ MQTT cho tất cả mọi người
         if (isServerConnected && client) {
             const deviceId = document.getElementById('deviceId').value.trim();
-            client.publish("iot/" + deviceId + "/bg", "CLEAR", { qos: 1, retain: true });
+            client.publish("iot/" + deviceId + "/bg", "CLEAR", { qos: 0, retain: true });
         }
     }
 
-    // LOGIC GỐC KẾT NỐI MQTT & ESP32-S3 
+	// LOGIC GỐC KẾT NỐI MQTT & ESP32-S3 
     let client = null;
     let isServerConnected = false;
     let isDeviceOnline = false;
